@@ -680,6 +680,43 @@ try {
     assert.equal(rules.toRule('min:6', '密码').message, '密码不能少于 6 个字符')
   })
 
+  /*
+   * 回归：数字字段的 min / max 必须带 `type: 'number'`。
+   *
+   * 不带 type 时 async-validator 退回**字符串**校验，于是 `min:0` 对任何数字
+   * （50 / 0 / 200）都报「不能少于 0 个字符」—— 后台里改积分、改排序值永远存不进去。
+   */
+  await test('toRule treats min/max on numeric fields as numbers', () => {
+    const min = rules.toRule('min:0', '积分', 'number')
+    assert.equal(min.type, 'number')
+    assert.equal(min.min, 0)
+    assert.equal(min.message, '积分不能少于 0')
+
+    const max = rules.toRule('max:100', '积分', 'number')
+    assert.equal(max.type, 'number')
+    assert.equal(max.max, 100)
+    assert.equal(max.message, '积分不能超过 100')
+
+    // 文本字段保持「个字符」的语义，不能被顺手改掉
+    assert.equal(rules.toRule('min:0', '积分').type, undefined)
+    assert.equal(rules.toRule('min:0', '积分', 'text').message, '积分不能少于 0 个字符')
+  })
+
+  await test('toFormRules passes the field type down for numeric fields', () => {
+    const formRules = rules.toFormRules([
+      { name: 'credits', label: '积分', type: 'number', rules: 'required|integer|min:0' },
+      { name: 'nickname', label: '昵称', type: 'text', rules: 'required|max:60' },
+    ])
+
+    const minRule = formRules.credits.find((rule) => rule.min !== undefined)
+    assert.equal(minRule.type, 'number')
+    assert.equal(minRule.message, '积分不能少于 0')
+
+    const maxRule = formRules.nickname.find((rule) => rule.max !== undefined)
+    assert.equal(maxRule.type, undefined)
+    assert.equal(maxRule.message, '昵称不能超过 60 个字符')
+  })
+
   await test('toRule keeps colons inside parameters', () => {
     const rule = rules.toRule('between:0,999', '排序')
     assert.equal(rule.min, 0)

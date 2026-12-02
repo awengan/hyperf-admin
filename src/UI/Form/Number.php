@@ -13,7 +13,14 @@ class Number extends AbstractField
 
     protected int|float $min = 0;
 
-    protected int|float $max = 100;
+    /**
+     * 不设上限时**默认不限制**（null）。
+     *
+     * 早期版本默认 `100`，遇上积分、金额、排序值这类字段会静默把值夹到 100 ——
+     * 打开编辑页看起来正常，一保存就把用户的真实数据改小了。
+     * 需要上限请显式 `->max(...)`。
+     */
+    protected int|float|null $max = null;
 
     protected int|float $step = 1;
 
@@ -40,7 +47,6 @@ class Number extends AbstractField
 
         return $this;
     }
-
     public function step(int|float $step): static
     {
         $this->step = $step;

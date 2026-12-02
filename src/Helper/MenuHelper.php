@@ -29,11 +29,84 @@ final class MenuHelper
      */
     private const DB_MENU_CONTEXT = 'hyperf-admin.menus.db';
 
+    private const DEFAULT_HOME_TITLE = '概览';
+
     public static function getMenu(): array
     {
-        $menus = self::rawMenu();
+        $menus = self::filterByPermission(self::rawMenu());
 
-        return self::filterByPermission($menus);
+        return self::withHome($menus);
+    }
+
+    /**
+     * 侧边栏第一项固定是「概览」，指向 `/home`。
+     *
+     * 登录后的默认落点就是 `/admin/home`（`Shell.js` 的 `homePath`），但这条菜单
+     * 从来没进过 `admin_menu` 表 —— 结果「默认页面」在侧边栏里不存在，第一个可见项
+     * 是某个分组，看起来像「一进后台就停在了一个菜单里没有的页面」。
+     *
+     * 用**注入**而不是种一条数据库记录：老库不需要为它跑迁移，也不会和宿主自己
+     * 建的菜单抢 id。宿主已经手工配了 `/home` 项时不重复添加。
+     *
+     * @param array<int, array<string, mixed>> $menus
+     * @return array<int, array<string, mixed>>
+     */
+    private static function withHome(array $menus): array
+    {
+        if (! self::homeMenuEnabled()) {
+            return $menus;
+        }
+
+        foreach ($menus as $node) {
+            $url = (string) ($node['url'] ?? '');
+
+            if ($url === '/home' || str_ends_with($url, '/home')) {
+                return $menus;
+            }
+        }
+
+        array_unshift($menus, [
+            'title' => self::homeMenuTitle(),
+            'url' => '/home',
+            'icon' => 'home',
+            'child' => [],
+        ]);
+
+        return $menus;
+    }
+
+    private static function homeMenuEnabled(): bool
+    {
+        try {
+            if (! ApplicationContext::hasContainer()) {
+                return true;
+            }
+
+            $value = ApplicationContext::getContainer()
+                ->get(ConfigInterface::class)
+                ->get('hyperf-admin.home_menu', true);
+
+            return $value !== false;
+        } catch (Throwable) {
+            return true;
+        }
+    }
+
+    private static function homeMenuTitle(): string
+    {
+        try {
+            if (! ApplicationContext::hasContainer()) {
+                return self::DEFAULT_HOME_TITLE;
+            }
+
+            $title = (string) ApplicationContext::getContainer()
+                ->get(ConfigInterface::class)
+                ->get('hyperf-admin.home_menu_title', self::DEFAULT_HOME_TITLE);
+
+            return $title !== '' ? $title : self::DEFAULT_HOME_TITLE;
+        } catch (Throwable) {
+            return self::DEFAULT_HOME_TITLE;
+        }
     }
 
     private static function rawMenu(): array

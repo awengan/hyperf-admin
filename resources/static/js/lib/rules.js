@@ -10,6 +10,19 @@
 const PASSWORD_RULE_HINT = 'a-zA-Z0-9_-'
 
 /**
+ * 这些字段的值是**数字**，`min` / `max` 必须按数值比较。
+ *
+ * 早期版本把 `min:0` 直接映射成 `{min: 0}`（不带 `type`），async-validator 会退回
+ * **字符串**校验，于是数字字段的每个值都被判成「不能少于 0 个字符」——
+ * 积分、排序这类字段保存时永远失败。实测 `{min:0}` 对 `50` / `0` / `200` 全部报错。
+ */
+const NUMERIC_FIELD_TYPES = ['number', 'slider', 'rate']
+
+function isNumericField(fieldType) {
+  return NUMERIC_FIELD_TYPES.indexOf(String(fieldType ?? '')) !== -1
+}
+
+/**
  * `'required|max:64'` 或 `['required', 'max:64']` => `['required', 'max:64']`
  *
  * @returns {string[]}
@@ -30,9 +43,13 @@ export function parseRules(input) {
 /**
  * 单条规则 → async-validator 规则对象；不支持的返回 null。
  *
+ * @param {string} rule
+ * @param {string} label
+ * @param {string} [fieldType] 字段类型（`number` / `slider` / ...），数值字段的
+ *   `min` / `max` 要按数字比较而不是字符串长度
  * @returns {object|null}
  */
-export function toRule(rule, label) {
+export function toRule(rule, label, fieldType = '') {
   const index = rule.indexOf(':')
   const name = index === -1 ? rule : rule.slice(0, index)
   const param = index === -1 ? '' : rule.slice(index + 1)
@@ -57,10 +74,24 @@ export function toRule(rule, label) {
       }
 
     case 'max':
-      return { max: Number(param), message: `${label}不能超过 ${param} 个字符`, trigger: ['blur', 'input'] }
+      return isNumericField(fieldType)
+        ? {
+            type: 'number',
+            max: Number(param),
+            message: `${label}不能超过 ${param}`,
+            trigger: ['blur', 'input', 'change'],
+          }
+        : { max: Number(param), message: `${label}不能超过 ${param} 个字符`, trigger: ['blur', 'input'] }
 
     case 'min':
-      return { min: Number(param), message: `${label}不能少于 ${param} 个字符`, trigger: ['blur', 'input'] }
+      return isNumericField(fieldType)
+        ? {
+            type: 'number',
+            min: Number(param),
+            message: `${label}不能少于 ${param}`,
+            trigger: ['blur', 'input', 'change'],
+          }
+        : { min: Number(param), message: `${label}不能少于 ${param} 个字符`, trigger: ['blur', 'input'] }
 
     case 'integer':
       return { type: 'integer', message: `${label}必须是整数`, trigger: ['blur', 'input', 'change'] }
@@ -138,7 +169,7 @@ export function toFormRules(fields) {
     }
 
     const label = field.label || field.name
-    const mapped = parsed.map((rule) => toRule(rule, label)).filter(Boolean)
+    const mapped = parsed.map((rule) => toRule(rule, label, field.type)).filter(Boolean)
 
     if (mapped.length > 0) {
       rules[field.name] = mapped

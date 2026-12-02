@@ -835,6 +835,34 @@ test('Form::readonly keeps the url empty so nothing is posted', function () {
     assertSame('', $data['url'], 'a read-only form must not derive a submit url');
 });
 
+test('MenuHelper prepends the home entry so the default page is reachable', function () {
+    // 登录后默认落在 /admin/home，但它以前不在菜单里 —— 侧边栏第一个可见项是分组，
+    // 「默认页面」在菜单上找不到。getMenu() 必须把「概览」注入到最前面。
+    $menus = MenuHelper::getMenu();
+
+    assertSame(2, count($menus), '概览 + 系统管理');
+    assertSame('概览', $menus[0]['title']);
+    assertSame('/home', $menus[0]['url']);
+    assertSame('home', $menus[0]['icon']);
+    assertSame([], $menus[0]['child'], '概览是叶子节点');
+});
+
+test('MenuHelper does not duplicate an existing home entry', function () {
+    $menus = [[
+        'title' => '首页',
+        'url' => '/home',
+        'icon' => 'home',
+        'child' => [],
+    ]];
+
+    $method = new ReflectionMethod(MenuHelper::class, 'withHome');
+    $method->setAccessible(true);
+
+    $merged = $method->invoke(null, $menus);
+
+    assertSame(1, count($merged), '已经有 /home 时不能再塞一条');
+    assertSame('首页', $merged[0]['title'], '沿用宿主自己的标题');
+});
 /* --------------------------------------------------------------- report --- */
 
 echo PHP_EOL;

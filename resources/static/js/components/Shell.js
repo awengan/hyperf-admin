@@ -36,6 +36,27 @@ function isUnder(path, base) {
 }
 
 /**
+ * 去掉后台前缀：`/admin/home` + 前缀 `/admin` => `/home`。
+ *
+ * 菜单 key 一律是去掉前缀的路径（`toMenuOptions` 用 `navKey(url)`），
+ * 所以拿 `location.pathname` 去比之前必须先剥前缀，否则一刷新就没有高亮项。
+ */
+function stripAdminPrefix(path, prefix) {
+  const value = String(path ?? '')
+  const base = String(prefix ?? '')
+
+  if (base === '' || base === '/') {
+    return value
+  }
+
+  if (value === base) {
+    return '/'
+  }
+
+  return value.startsWith(base + '/') ? value.slice(base.length) : value
+}
+
+/**
  * Application shell: sidebar + header + the active page.
  *
  * Navigation is intentionally router-free (no extra CDN dependency): clicking a
@@ -63,7 +84,9 @@ export default defineComponent({
     const message = useMessage()
 
     const page = ref(props.boot.page)
-    const activeKey = ref(navKey(window.location.pathname))
+    // 菜单 key 是**去掉后台前缀**的路径（`/home`），而 location.pathname 带着
+    // 前缀（`/admin/home`）。不剥掉的话，直接刷新页面时左侧一项都不会高亮。
+    const activeKey = ref(navKey(stripAdminPrefix(window.location.pathname, props.http?.apiBase)))
     const loading = ref(false)
     const pageKey = ref(0)
 

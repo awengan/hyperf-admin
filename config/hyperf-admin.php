@@ -209,6 +209,20 @@ return [
         'external_images' => (bool) env('ADMIN_RICH_TEXT_EXTERNAL_IMAGES', true),
     ],
 
+    /* -------------------------------------------------------------- 侧边栏 */
+
+    /**
+     * 侧边栏第一项固定是「概览」，指向 `/admin/home`。
+     *
+     * 登录后的默认落点本来就是 `/admin/home`，但这条菜单从来没进过 `admin_menu`，
+     * 于是「默认页面」在侧边栏里不存在、第一个可见项是某个分组。这里由
+     * `MenuHelper::withHome()` 注入，**不需要迁移**；宿主自己配了 `/home` 项时
+     * 不会重复添加。不想要这一项就设成 false。
+     */
+    'home_menu' => (bool) env('ADMIN_HOME_MENU', true),
+
+    'home_menu_title' => (string) env('ADMIN_HOME_MENU_TITLE', '概览'),
+
     /* ------------------------------------------------------------------ 数据 */
 
     'database' => [
